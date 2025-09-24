@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Labubu Browser with Trends</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0f1115;
+      --fg: #e6e8ee;
+      --muted: #9aa3b2;
+      --card: #171923;
+      --accent: #7c9cff;
+      --border: #262a36;
+    }
+    html, body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+    .wrap {
+      max-width: 1000px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    h1 {
+      font-size: 1.4rem;
+      margin: 0;
+      letter-spacing: 0.3px;
+    }
+    .control {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 0.75rem;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      max-width: 520px;
+    }
+    label {
+      color: var(--muted);
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+    select {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--fg);
+      font-size: 1rem;
+      outline: none;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .image-wrap {
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+      background: #0d0f17;
+      min-height: 360px;
+    }
+    img {
+      max-width: 100%;
+      max-height: 340px;
+      object-fit: contain;
+      border-radius: 12px;
+    }
+    .details {
+      padding: 1rem 1.25rem 1.25rem;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 0.75rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px dashed var(--border);
+    }
+    .row:last-child { border-bottom: none; }
+    .label {
+      color: var(--muted);
+    }
+    .value {
+      color: var(--fg);
+      word-break: break-word;
+    }
+    .title {
+      font-weight: 600;
+      font-size: 1.1rem;
+      color: var(--accent);
+      margin-bottom: 0.5rem;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 0.5rem;
+    }
+    .footer {
+      margin-top: 1rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    /* Make iframe responsive */
+    .trends-container iframe {
+        max-width: 100%;
+        border-radius: 8px;
+    }
+    @media (max-width: 820px) {
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Labubu Catalog</h1>
+      <div class="control">
+        <label for="labubuSelect">Choose:</label>
+        <select id="labubuSelect" aria-label="Select a Labubu"></select>
+      </div>
+    </header>
+
+    <main>
+      <section class="card">
+        <div class="image-wrap">
+          <img id="labubuImage" alt="Labubu image" />
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="details">
+          <div class="title" id="labubuTitle">—</div>
+          <div class="row">
+            <div class="label">Price</div>
+            <div class="value" id="labubuPrice">—</div>
+          </div>
+          <div class="row">
+            <div class="label">Release</div>
+            <div class="value" id="labubuRelease">—</div>
+          </div>
+          <div class="row">
+            <div class="label">Size</div>
+            <div class="value" id="labubuSize">—</div>
+          </div>
+          <div class="row">
+            <div class="label">Availability</div>
+            <div class="value" id="labubuAvailability">—</div>
+          </div>
+          <div class="hint" id="labubuHint"></div>
+        </div>
+      </section>
+
+      <section class="card trends-container" id="trendsContainer" style="grid-column: 1 / -1; padding: 1rem;">
+        </section>
+
+    </main>
+    
+    <div style="margin-top:1rem; text-align:center;">
+      <iframe 
+        width="110" 
+        height="200" 
+        src="https://www.myinstants.com/instant/labubu-5970/embed/" 
+        frameborder="0" 
+        scrolling="no">
+      </iframe>
+    </div>
+
+    <div class="footer" id="status">Loading data…</div>
+  </div>
+
+  <script>
+    // Utility: normalize column names (case-insensitive keys)
+    function normalizeRowKeys(row) {
+      const out = {};
+      for (const k in row) {
+        if (!Object.prototype.hasOwnProperty.call(row, k)) continue;
+        out[k.trim().toLowerCase()] = String(row[k] ?? "").trim();
+      }
+      return out;
+    }
+
+    const els = {
+      select: document.getElementById('labubuSelect'),
+      img: document.getElementById('labubuImage'),
+      title: document.getElementById('labubuTitle'),
+      price: document.getElementById('labubuPrice'),
+      release: document.getElementById('labubuRelease'),
+      size: document.getElementById('labubuSize'),
+      availability: document.getElementById('labubuAvailability'),
+      hint: document.getElementById('labubuHint'),
+      status: document.getElementById('status'),
+      // 2. ADDED: Reference to the new trends container
+      trends: document.getElementById('trendsContainer') 
+    };
+
+    let data = [];
+    let indexByTitle = new Map();
+
+    function populateSelect() {
+      els.select.innerHTML = '';
+      const titles = data.map(d => d.title).filter(Boolean);
+
+      // Deduplicate while preserving order
+      const seen = new Set();
+      const unique = [];
+      for (const t of titles) {
+        if (!seen.has(t)) { seen.add(t); unique.push(t); }
+      }
+
+      if (unique.length === 0) {
+        els.status.textContent = 'No rows with a "Title" found.';
+        return;
+      }
+
+      for (const title of unique) {
+        const opt = document.createElement('option');
+        opt.value = title;
+        opt.textContent = title;
+        els.select.appendChild(opt);
+      }
+      els.status.textContent = `Loaded ${data.length} items.`;
+      updateDetails(unique[0]); // show first
+    }
+
+    function updateDetails(title) {
+      // Prefer exact match; if multiple rows share a title, use the first occurrence
+      const row = indexByTitle.get(title) || data.find(d => d.title === title);
+      if (!row) return;
+
+      els.title.textContent = row.title || '—';
+      els.price.textContent = row.price || '—';
+      els.release.textContent = row.release || '—';
+      els.size.textContent = row.size || '—';
+      els.availability.textContent = row.availability || '—';
+
+      const imgUrl = row.image || row.img || '';
+      els.img.src = imgUrl || '';
+      els.img.alt = row.title ? `Image of ${row.title}` : 'Labubu image';
+
+      els.hint.textContent = imgUrl ? '' : 'No image URL found for this item.';
+      
+      // 4. ADDED: Logic to display the iframe
+      // Access the iframe HTML from the 'iframe_trends' column (normalized to lowercase)
+      const trendsIframeHtml = row.trends_iframe || '';
+      
+      if (trendsIframeHtml) {
+        // If the iframe string exists, set it as the inner HTML of our container
+        els.trends.innerHTML = trendsIframeHtml;
+      } else {
+        // Otherwise, show a fallback message
+        els.trends.innerHTML = '<div class="hint">No trend data available for this item.</div>';
+      }
+    }
+
+    // Handle image errors gracefully
+    els.img.addEventListener('error', () => {
+      els.hint.textContent = 'Could not load the image for this item.';
+    });
+
+    els.select.addEventListener('change', (e) => {
+      updateDetails(e.target.value);
+    });
+
+    // 3. CHANGED: Load the new CSV file
+    Papa.parse('labubus_trends.csv', {
+      download: true,
+      header: true,
+      skipEmptyLines: true,
+      complete: (results) => {
+        const rows = results.data.map(normalizeRowKeys);
+        
+        // Expecting keys like: title, image, price, ..., and iframe_trends
+        data = rows.filter(r => Object.keys(r).length > 0 && (r.title ?? '') !== '');
+
+        // Build index (first occurrence by title)
+        indexByTitle = new Map();
+        for (const r of data) {
+          if (r.title && !indexByTitle.has(r.title)) {
+            indexByTitle.set(r.title, r);
+          }
+        }
+        
+        populateSelect();
+      },
+      error: (err) => {
+        console.error(err);
+        els.status.textContent = 'Failed to load labubus_trends.csv. Make sure it is in the same folder.';
+      }
+    });
+  </script>
+</body>
+</html>
